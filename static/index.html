@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>旬菜ライブ直売所｜畑からリアルタイム直売＆農家通話</title>
+  <style>
+    :root {
+      --primary: #2e7d32;
+      --primary-dark: #1b5e20;
+      --accent: #ef6c00;
+      --bg: #f6f8f5;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem; }
+    .badge-live {
+      background: #dc2626;
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+    .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-btn {
+      border: 1px solid rgba(255,255,255,0.4);
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.9rem;
+      transition: 0.2s;
+    }
+    .nav-btn.active, .nav-btn:hover { background: #fff; color: var(--primary-dark); }
+    .container { max-width: 1240px; margin: 0 auto; padding: 20px; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #111827;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+      z-index: 200;
+      display: none;
+      max-width: 380px;
+      font-size: 0.92rem;
+    }
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 960px) { .grid-main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      margin-bottom: 20px;
+    }
+    .card h2, .card h3 { margin-top: 0; }
+
+    /* Interactive Hotspot Scene */
+    .scene-wrapper {
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #d1fae5;
+      background: #e5e7eb;
+      user-select: none;
+    }
+    .scene-wrapper img {
+      width: 100%;
+      display: block;
+      object-fit: cover;
+    }
+    .hotspot {
+      position: absolute;
+      border: 2.5px solid rgba(255, 255, 255, 0.9);
+      background: rgba(46, 125, 50, 0.18);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 6px;
+    }
+    .hotspot:hover, .hotspot.selected {
+      background: rgba(239, 108, 0, 0.32);
+      border-color: #ffeb3b;
+      transform: scale(1.02);
+      z-index: 10;
+      box-shadow: 0 0 0 4px rgba(255, 235, 59, 0.35);
+    }
+    .hotspot-tag {
+      background: rgba(17, 24, 39, 0.88);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .hotspot:hover .hotspot-tag { background: var(--accent); }
+    .season-pill {
+      background: #facc15;
+      color: #111827;
+      font-size: 0.68rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 800;
+    }
+    .hover-banner {
+      margin-top: 10px;
+      padding: 10px 14px;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Vegetable Detail & Purchase Box */
+    .price-now { font-size: 1.65rem; font-weight: 900; color: var(--accent); }
+    .price-old { text-decoration: line-through; color: var(--muted); font-size: 0.95rem; margin-right: 6px; }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.92rem;
+      transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-accent:hover { filter: brightness(0.95); }
+    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 0.82rem; }
+
+    /* Call Status */
+    .call-box {
+      border-radius: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+    }
+    .status-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+    .dot-open { background: #16a34a; }
+    .dot-busy { background: #eab308; }
+    .dot-closed { background: #9ca3af; }
+
+    /* YouTube-like Live & VOD */
+    .video-player {
+      width: 100%;
+      border-radius: 12px;
+      background: #000;
+      max-height: 360px;
+    }
+    .vod-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+    .vod-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      background: #fff;
+      transition: 0.15s;
+    }
+    .vod-item:hover { border-color: var(--primary); background: #f0fdf4; }
+
+    /* Forms & Tables */
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      margin-top: 4px;
+      margin-bottom: 10px;
+    }
+    label { font-size: 0.84rem; font-weight: 700; color: #374151; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 9px 8px; text-align: left; }
+    th { background: #f3f4f6; font-weight: 700; }
+    .hidden { display: none !important; }
+
+    /* Admin Drag Selection Box */
+    .drag-rect {
+      position: absolute;
+      border: 2px dashed #ef6c00;
+      background: rgba(239, 108, 0, 0.25);
+      pointer-events: none;
+    }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi-card { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 14px; }
+    .kpi-val { font-size: 1.5rem; font-weight: 900; color: var(--primary-dark); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>🥬 旬菜ライブ直売所</span>
+    <span class="badge-live">LIVE連動中</span>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-btn active" id="tab-store-btn" onclick="switchTab('store')">🛒 直売所トップ（お客様画面）</button>
+    <button class="nav-btn" id="tab-admin-btn" onclick="switchTab('admin')">🚜 販売管理・写真＆価格差し替え</button>
+  </div>
+</header>
+
+<div id="toast" class="toast"></div>
+
+<!-- ==================== お客様向けトップページ ==================== -->
+<main id="view-store" class="container">
+  <div class="grid-main">
+    <!-- 左カラム：インタラクティブ野菜写真 ＋ YouTube風配信 -->
+    <div>
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h2 id="scene-title" style="margin:0;">朝採れ直売所</h2>
+          <span style="font-size:0.84rem; color:var(--muted);">👆 写真の野菜にポインタを合わせてクリック！</span>
+        </div>
+        <p style="font-size:0.88rem; color:var(--muted); margin:6px 0 12px;">
+          気になる野菜にマウスを乗せると名前と価格が浮かび上がり、クリックすると詳細表示・即購入・農家への質問通話ができます。
+        </p>
+
+        <div class="scene-wrapper" id="store-scene-box">
+          <img id="store-scene-img" src="" alt="直売所の野菜写真" />
+          <div id="store-hotspots"></div>
+        </div>
+
+        <div class="hover-banner" id="hover-info-bar">
+          <span>🔍 写真の上の野菜にポインタを合わせると、今旬の野菜情報がリアルタイムに表示されます。</span>
+        </div>
+      </section>
+
+      <!-- YouTube風 リアルタイム配信 & 録画アーカイブ -->
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h2 style="margin:0;">📺 畑のリアルタイム配信＆録画アーカイブ</h2>
+          <span id="current-video-badge" class="badge-live">LIVE / VOD</span>
+        </div>
+        <h3 id="current-video-title" style="margin:10px 0 6px; font-size:1.05rem;">読み込み中...</h3>
+        <video id="main-video-player" class="video-player" controls playsinline></video>
+        <p id="current-video-desc" style="font-size:0.88rem; color:var(--muted); margin-top:8px;"></p>
+
+        <h4 style="margin:14px 0 6px;">録画アーカイブ・配信一覧（クリックで再生切替）</h4>
+        <div class="vod-list" id="vod-list"></div>
+      </section>
+    </div>
+
+    <!-- 右カラム：選択中の野菜詳細・購入 ＋ 農家通話 ＋ カート -->
+    <div>
+      <!-- 選択中の野菜詳細カード -->
+      <section class="card" id="selected-veg-card">
+        <h2>🥕 選択中の旬野菜</h2>
+        <div id="veg-detail-empty" style="color:var(--muted); font-size:0.92rem;">
+          左の直売写真から気になる野菜をクリックしてください。お値段・在庫・農家のコメントが表示されます。
+        </div>
+        <div id="veg-detail-body" class="hidden">
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+            <span id="detail-season-badge" class="season-pill">今が旬！</span>
+            <span id="detail-unit" style="font-size:0.85rem; color:var(--muted);"></span>
+          </div>
+          <h3 id="detail-name" style="font-size:1.35rem; margin:4px 0;"></h3>
+          <div style="margin:8px 0;">
+            <span id="detail-prev-price" class="price-old hidden"></span>
+            <span id="detail-price" class="price-now"></span>
+            <span style="font-size:0.85rem;">（税込）</span>
+          </div>
+          <p id="detail-stock" style="font-weight:700; font-size:0.9rem; margin:4px 0;"></p>
+          <p id="detail-comment" style="background:#f9fafb; padding:10px; border-radius:8px; font-size:0.88rem;"></p>
+
+          <div style="display:flex; gap:8px; align-items:center; margin-top:12px;">
+            <input type="number" id="buy-qty" value="1" min="1" max="20" style="width:80px; margin:0;" />
+            <button class="btn btn-accent" style="flex:1;" onclick="addToCart()">🛒 カートに入れる</button>
+          </div>
+          <button class="btn btn-outline" style="width:100%; margin-top:8px;" onclick="openCallWithSelectedVeg()">
+            📞 この野菜について農家の人と通話する
+          </button>
+        </div>
+      </section>
+
+      <!-- 農家とリアルタイム通話 -->
+      <section class="card">
+        <h2>📞 農園の人とリアルタイム通話</h2>
+        <div class="call-box">
+          <div style="font-weight:800; margin-bottom:4px;">
+            <span id="call-status-dot" class="status-dot dot-open"></span>
+            <span id="call-status-text">通話受付中</span>
+          </div>
+          <p id="farmer-message" style="font-size:0.88rem; margin:4px 0 10px;"></p>
+          <label>お名前（ニックネーム可）</label>
+          <input type="text" id="caller-name" placeholder="例：練馬の山田" />
+          <label>聞きたい野菜・質問メモ</label>
+          <input type="text" id="caller-topic" placeholder="例：完熟トマトの甘さについて" />
+          <button class="btn btn-primary" style="width:100%;" id="btn-start-call" onclick="requestFarmerCall()">
+            🎙️ 農家に通話をかける（ブラウザ音声接続）
+          </button>
+          <div id="active-call-panel" class="hidden" style="margin-top:10px; padding:10px; background:#ecfdf5; border-radius:8px;">
+            <div style="font-weight:700; color:var(--primary-dark);">🔊 農家へ呼び出し接続中...</div>
+            <p style="font-size:0.82rem; margin:4px 0;">マイク音声が有効です。会話が終わったら終了ボタンを押してください。</p>
+            <button class="btn btn-danger btn-sm" onclick="endFarmerCall()">通話を終了する</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ショッピングカート & 注文確定 -->
+      <section class="card">
+        <h2>🧺 お買い物カート（<span id="cart-count">0</span>点）</h2>
+        <div id="cart-items-list" style="font-size:0.9rem; color:var(--muted);">カートは空です。</div>
+        <div id="cart-checkout-form" class="hidden" style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
+          <div style="font-size:1.1rem; font-weight:800; margin-bottom:10px;">
+            合計金額：<span id="cart-total" style="color:var(--accent);">0</span>円（税込）
+          </div>
+          <label>お名前 *</label>
+          <input type="text" id="order-name" placeholder="山田 太郎" />
+          <label>お電話番号 *</label>
+          <input type="tel" id="order-phone" placeholder="090-1234-5678" />
+          <label>お届け先ご住所 *</label>
+          <input type="text" id="order-address" placeholder="東京都練馬区..." />
+          <button class="btn btn-primary" style="width:100%;" onclick="submitOrder()">✅ この内容で注文を確定する</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<!-- ==================== 販売管理画面（農家・運営向け） ==================== -->
+<main id="view-admin" class="container hidden">
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div style="font-size:0.82rem; color:var(--muted);">累計売上（キャンセル除く）</div>
+      <div class="kpi-val" id="kpi-sales">0円</div>
+    </div>
+    <div class="kpi-card">
+      <div style="font-size:0.82rem; color:var(--muted);">有効注文件数</div>
+      <div class="kpi-val" id="kpi-orders">0件</div>
+    </div>
+    <div class="kpi-card">
+      <div style="font-size:0.82rem; color:var(--muted);">公開中の野菜スポット</div>
+      <div class="kpi-val" id="kpi-vegs">0品</div>
+    </div>
+  </div>
+
+  <!-- 1. 実際の写真アップロード & ドラッグでホットスポット登録 -->
+  <section class="card">
+    <h2>📸 1. 実際の直売写真をアップロード＆野菜スポット設定</h2>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:14px;">
+      <div style="background:#f9fafb; padding:12px; border-radius:12px; border:1px solid var(--border);">
+        <h3 style="font-size:1rem;">新しい直売・畑の写真をアップロード</h3>
+        <label>写真のタイトル</label>
+        <input type="text" id="upload-scene-title" placeholder="例：11月30日 朝採れ直売テーブル" />
+        <label>画像ファイル（JPG / PNG / WebP・10MBまで）</label>
+        <input type="file" id="upload-scene-file" accept="image/jpeg,image/png,image/webp" />
+        <button class="btn btn-primary" onclick="uploadScenePhoto()">⬆️ 写真をアップロードして公開</button>
+      </div>
+      <div style="background:#f9fafb; padding:12px; border-radius:12px; border:1px solid var(--border);">
+        <h3 style="font-size:1rem;">アップロード済み写真の切り替え</h3>
+        <label>過去の直売写真から選択</label>
+        <select id="scene-selector"></select>
+        <button class="btn btn-outline" onclick="activateSelectedScene()">🔄 この写真をトップページに表示</button>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:18px;">
+      <div>
+        <p style="font-size:0.86rem; font-weight:700; color:var(--primary-dark); margin-bottom:6px;">
+          🖱️ 下の写真の上をマウスでドラッグして、野菜の位置・サイズを囲ってください：
+        </p>
+        <div class="scene-wrapper" id="admin-scene-box">
+          <img id="admin-scene-img" src="" alt="管理用プレビュー" draggable="false" />
+          <div id="admin-hotspots"></div>
+          <div id="drag-preview" class="drag-rect hidden"></div>
+        </div>
+      </div>
+
+      <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:14px;">
+        <h3 style="font-size:1rem;">新しい野菜・お値段をスポット登録</h3>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div><label>左位置 X(%)</label><input type="number" id="hs-x" step="0.1" value="15" /></div>
+          <div><label>上位置 Y(%)</label><input type="number" id="hs-y" step="0.1" value="20" /></div>
+          <div><label>幅 W(%)</label><input type="number" id="hs-w" step="0.1" value="20" /></div>
+          <div><label>高さ H(%)</label><input type="number" id="hs-h" step="0.1" value="20" /></div>
+        </div>
+        <label>野菜名 *</label>
+        <input type="text" id="new-veg-name" placeholder="例：朝採れ甘熟いちご" />
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div><label>販売価格（税込・円）*</label><input type="number" id="new-veg-price" placeholder="650" /></div>
+          <div><label>単位</label><input type="text" id="new-veg-unit" value="1パック" /></div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div><label>在庫数</label><input type="number" id="new-veg-stock" value="15" /></div>
+          <div>
+            <label>旬バッジ</label>
+            <select id="new-veg-season">
+              <option value="true">今旬バッジON</option>
+              <option value="false">通常表示</option>
+            </select>
+          </div>
+        </div>
+        <label>農家のひとことコメント</label>
+        <input type="text" id="new-veg-comment" placeholder="今朝収穫したばかりで香り抜群です！" />
+        <button class="btn btn-accent" style="width:100%;" onclick="createVegetable()">➕ この位置と価格で野菜を登録</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 野菜のお値段差し替え & 在庫・公開管理 -->
+  <section class="card">
+    <h2>💴 2. 野菜のお値段差し替え・在庫・公開管理</h2>
+    <p style="font-size:0.86rem; color:var(--muted);">
+      「新価格」を入力して<strong>「価格差し替え」</strong>を押すと、旧価格の取り消し線表示付きでトップページへ即時反映され、変更履歴も自動記録されます。
+    </p>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>野菜名</th>
+            <th>現在価格</th>
+            <th>お値段の差し替え（新価格 / 理由）</th>
+            <th>在庫数</th>
+            <th>旬 / 公開</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="admin-veg-tbody"></tbody>
+      </table>
+    </div>
+
+    <h3 style="font-size:0.98rem; margin-top:16px;">📜 最近の価格差し替え履歴</h3>
+    <table>
+      <thead>
+        <tr><th>日時</th><th>野菜名</th><th>旧価格</th><th>新価格</th><th>差し替え理由</th></tr>
+      </thead>
+      <tbody id="admin-price-history-tbody"></tbody>
+    </table>
+  </section>
+
+  <!-- 3. 注文・発送ステータス管理 & 商品別売上 -->
+  <section class="card">
+    <h2>📦 3. 注文一覧・発送ステータス管理＆売上集計</h2>
+    <div style="display:grid; grid-template-columns: 1.6fr 1fr; gap:18px;">
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>注文番号</th>
+              <th>お客様</th>
+              <th>購入内容</th>
+              <th>合計</th>
+              <th>発送ステータス</th>
+            </tr>
+          </thead>
+          <tbody id="admin-orders-tbody"></tbody>
+        </table>
+      </div>
+      <div>
+        <h3 style="font-size:0.98rem;">野菜別 売上ランキング</h3>
+        <table>
+          <thead><tr><th>野菜名</th><th>販売数</th><th>売上高</th></tr></thead>
+          <tbody id="admin-product-sales-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 配信・録画・農家通話ステータス管理 -->
+  <section class="card">
+    <h2>🎥 4. リアルタイム配信・録画登録＆通話受付設定</h2>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:18px;">
+      <div>
+        <h3 style="font-size:1rem;">農家通話の受付ステータス切替</h3>
+        <label>現在の受付状態</label>
+        <select id="admin-call-status">
+          <option value="open">🟢 通話受付中（お客様から発信可能）</option>
+          <option value="busy">🟡 畑作業中・一時離席（発信ロック）</option>
+          <option value="closed">⚪ 本日の通話受付終了</option>
+        </select>
+        <label>お客様に表示する農家のメッセージ</label>
+        <input type="text" id="admin-farmer-msg" />
+        <button class="btn btn-primary" onclick="saveCallSettings()">💾 通話ステータスを反映</button>
+
+        <h4 style="margin-top:14px;">最近の通話リクエスト履歴</h4>
+        <ul id="admin-call-logs" style="font-size:0.86rem; padding-left:18px;"></ul>
+      </div>
+
+      <div>
+        <h3 style="font-size:1rem;">ライブ配信・録画（YouTube風）の追加</h3>
+        <label>動画タイトル</label>
+        <input type="text" id="new-stream-title" placeholder="例：【LIVE】夕方のタイムセール直売中継" />
+        <label>配信種別</label>
+        <select id="new-stream-type">
+          <option value="live">🔴 リアルタイム配信（LIVE）</option>
+          <option value="vod">🎬 録画アーカイブ（VOD）</option>
+        </select>
+        <label>動画ストリームURL（MP4 / HLS等）</label>
+        <input type="text" id="new-stream-url" value="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" />
+        <label>説明文</label>
+        <input type="text" id="new-stream-desc" placeholder="本日の収穫状況をお伝えします。" />
+        <button class="btn btn-accent" onclick="addStream()">➕ 配信・録画リストに追加</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  let storeData = null;
+  let adminData = null;
+  let selectedVegId = null;
+  let cart = [];
+  let localStream = null;
+  let ws = null;
+
+  function showToast(msg, isError = false) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.style.background = isError ? "#b91c1c" : "#111827";
+    el.style.display = "block";
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 4200);
+  }
+
+  function switchTab(tab) {
+    document.getElementById("view-store").classList.toggle("hidden", tab !== "store");
+    document.getElementById("view-admin").classList.toggle("hidden", tab !== "admin");
+    document.getElementById("tab-store-btn").classList.toggle("active", tab === "store");
+    document.getElementById("tab-admin-btn").classList.toggle("active", tab === "admin");
+    if (tab === "store") loadStorefront();
+    if (tab === "admin") loadAdminDashboard();
+  }
+
+  // WebSocket リアルタイム同期（価格差し替え・新写真・着信通知）
+  function connectWebSocket() {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    ws = new WebSocket(`${proto}//${location.host}/ws/live`);
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.type === "price_replaced") {
+        showToast(`📢 価格更新：「${data.name}」が ${data.old_price}円 → ${data.new_price}円 に差し替えられました！`);
+        loadStorefront();
+      } else if (data.type === "store_updated" || data.type === "call_status_changed") {
+        loadStorefront();
+        if (!document.getElementById("view-admin").classList.contains("hidden")) {
+          loadAdminDashboard();
+        }
+      } else if (data.type === "incoming_call") {
+        showToast(`📞 【農家着信】${data.caller_name}様から通話リクエスト（話題：${data.vegetable_topic || "全般"}）`);
+        if (!document.getElementById("view-admin").classList.contains("hidden")) {
+          loadAdminDashboard();
+        }
+      }
+    };
+    ws.onclose = () => setTimeout(connectWebSocket, 3000);
+  }
+
+  // ==================== Storefront Logic ====================
+  async function loadStorefront() {
+    try {
+      const res = await fetch("/api/storefront");
+      if (!res.ok) throw new Error("直売データの読み込みに失敗しました");
+      storeData = await res.json();
+      renderStorefront();
+    } catch (e) {
+      showToast(e.message, true);
+    }
+  }
+
+  function renderStorefront() {
+    const { scene, vegetables, streams, farm_settings } = storeData;
+    document.getElementById("scene-title").textContent = scene.title;
+    document.getElementById("store-scene-img").src = scene.image_url;
+
+    const container = document.getElementById("store-hotspots");
+    container.innerHTML = "";
+    vegetables.forEach((v) => {
+      const spot = document.createElement("div");
+      spot.className = "hotspot" + (v.id === selectedVegId ? " selected" : "");
+      spot.style.left = `${v.hotspot_x}%`;
+      spot.style.top = `${v.hotspot_y}%`;
+      spot.style.width = `${v.hotspot_w}%`;
+      spot.style.height = `${v.hotspot_h}%`;
+
+      spot.innerHTML = `
+        <div class="hotspot-tag">
+          ${v.is_seasonal ? '<span class="season-pill">旬</span>' : ''}
+          <span>${v.name}</span>
+          <span>¥${v.price.toLocaleString()}</span>
+        </div>
+      `;
+
+      // ポインタを合わせた時のリアルタイム表示
+      spot.addEventListener("mouseenter", () => {
+        const bar = document.getElementById("hover-info-bar");
+        bar.innerHTML = `
+          <div>
+            <strong>🌱 ${v.name}</strong>（${v.unit}）
+            ${v.is_seasonal ? '<span class="season-pill">今旬</span>' : ''}
+            <span style="margin-left:8px; color:var(--accent); font-weight:800;">¥${v.price.toLocaleString()}</span>
+          </div>
+          <span style="font-size:0.82rem; color:var(--primary-dark);">クリックして詳細・購入・農家通話へ →</span>
+        `;
+      });
+
+      // クリックで野菜詳細＆価格表示
+      spot.addEventListener("click", () => selectVegetable(v.id));
+      container.appendChild(spot);
+    });
+
+    if (selectedVegId) {
+      const stillExists = vegetables.find((v) => v.id === selectedVegId);
+      if (stillExists) selectVegetable(selectedVegId);
+    } else if (vegetables.length > 0) {
+      selectVegetable(vegetables[0].id);
+    }
+
+    // 配信・録画リスト描画
+    const vodList = document.getElementById("vod-list");
+    vodList.innerHTML = "";
+    streams.forEach((s, idx) => {
+      if (idx === 0) playStream(s);
+      const item = document.createElement("div");
+      item.className = "vod-item";
+      item.innerHTML = `
+        <div style="font-size:0.75rem; font-weight:800; color:${s.stream_type === 'live' ? '#dc2626' : '#2563eb'};">
+          ${s.stream_type === 'live' ? '🔴 LIVE リアルタイム配信' : '🎬 録画アーカイブ'}
+        </div>
+        <div style="font-weight:700; margin-top:4px; font-size:0.9rem;">${s.title}</div>
+      `;
+      item.onclick = () => playStream(s);
+      vodList.appendChild(item);
+    });
+
+    // 農家通話ステータス反映
+    const dot = document.getElementById("call-status-dot");
+    const statusText = document.getElementById("call-status-text");
+    const callBtn = document.getElementById("btn-start-call");
+    dot.className = "status-dot dot-" + farm_settings.call_status;
+    if (farm_settings.call_status === "open") {
+      statusText.textContent = "🟢 通話受付中（リアルタイム相談OK）";
+      callBtn.disabled = false;
+    } else if (farm_settings.call_status === "busy") {
+      statusText.textContent = "🟡 畑作業中・一時離席";
+      callBtn.disabled = true;
+    } else {
+      statusText.textContent = "⚪ 本日の通話受付は終了しました";
+      callBtn.disabled = true;
+    }
+    document.getElementById("farmer-message").textContent = farm_settings.farmer_message;
+  }
+
+  function playStream(stream) {
+    document.getElementById("current-video-title").textContent = stream.title;
+    document.getElementById("current-video-desc").textContent = stream.description || "";
+    const badge = document.getElementById("current-video-badge");
+    badge.textContent = stream.stream_type === "live" ? "LIVE 中継" : "録画アーカイブ";
+    badge.style.background = stream.stream_type === "live" ? "#dc2626" : "#2563eb";
+    const player = document.getElementById("main-video-player");
+    if (player.src !== stream.video_url) {
+      player.src = stream.video_url;
+    }
+  }
+
+  function selectVegetable(vegId) {
+    selectedVegId = vegId;
+    const v = storeData.vegetables.find((item) => item.id === vegId);
+    if (!v) return;
+
+    document.querySelectorAll("#store-hotspots .hotspot").forEach((el, idx) => {
+      el.classList.toggle("selected", storeData.vegetables[idx]?.id === vegId);
+    });
+
+    document.getElementById("veg-detail-empty").classList.add("hidden");
+    document.getElementById("veg-detail-body").classList.remove("hidden");
+    document.getElementById("detail-season-badge").classList.toggle("hidden", !v.is_seasonal);
+    document.getElementById("detail-unit").textContent = v.unit;
+    document.getElementById("detail-name").textContent = v.name;
+    document.getElementById("detail-price").textContent = `¥${v.price.toLocaleString()}`;
+
+    const prevEl = document.getElementById("detail-prev-price");
+    if (v.previous_price && v.previous_price !== v.price) {
+      prevEl.textContent = `¥${v.previous_price.toLocaleString()}`;
+      prevEl.classList.remove("hidden");
+    } else {
+      prevEl.classList.add("hidden");
+    }
+
+    document.getElementById("detail-stock").textContent =
+      v.stock > 0 ? `残り在庫：${v.stock}点（朝採れ確保分）` : "⚠️ ただいま在庫切れ";
+    document.getElementById("detail-comment").textContent = v.comment || "農家直送の新鮮野菜です。";
+  }
+
+  function addToCart() {
+    const v = storeData.vegetables.find((item) => item.id === selectedVegId);
+    if (!v) return;
+    const qty = parseInt(document.getElementById("buy-qty").value, 10) || 1;
+    if (v.stock < qty) {
+      showToast(`在庫が不足しています（残り${v.stock}点）`, true);
+      return;
+    }
+    const existing = cart.find((c) => c.vegetable_id === v.id);
+    if (existing) {
+      existing.quantity += qty;
+      existing.price = v.price;
+    } else {
+      cart.push({ vegetable_id: v.id, name: v.name, price: v.price, quantity: qty });
+    }
+    renderCart();
+    showToast(`「${v.name}」×${qty} をカートに追加しました`);
+  }
+
+  function renderCart() {
+    const listEl = document.getElementById("cart-items-list");
+    const formEl = document.getElementById("cart-checkout-form");
+    const countEl = document.getElementById("cart-count");
+    if (cart.length === 0) {
+      listEl.textContent = "カートは空です。";
+      formEl.classList.add("hidden");
+      countEl.textContent = "0";
+      return;
+    }
+    let total = 0;
+    let count = 0;
+    listEl.innerHTML = cart.map((item, idx) => {
+      const sub = item.price * item.quantity;
+      total += sub;
+      count += item.quantity;
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px dashed #e5e7eb;">
+          <span>${item.name} × ${item.quantity}</span>
+          <span>
+            <strong>¥${sub.toLocaleString()}</strong>
+            <button class="btn btn-outline btn-sm" style="margin-left:6px;" onclick="removeCartItem(${idx})">削除</button>
+          </span>
+        </div>
+      `;
+    }).join("");
+    countEl.textContent = count;
+    document.getElementById("cart-total").textContent = total.toLocaleString();
+    formEl.classList.remove("hidden");
+  }
+
+  function removeCartItem(index) {
+    cart.splice(index, 1);
+    renderCart();
+  }
+
+  async function submitOrder() {
+    const customer_name = document.getElementById("order-name").value.trim();
+    const customer_phone = document.getElementById("order-phone").value.trim();
+    const customer_address = document.getElementById("order-address").value.trim();
+    if (!customer_name || !customer_phone || !customer_address) {
+      showToast("お名前・お電話番号・お届け先をすべて入力してください。", true);
+      return;
+    }
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer_name,
+          customer_phone,
+          customer_address,
+          items: cart.map((c) => ({
+            vegetable_id: c.vegetable_id,
+            quantity: c.quantity,
+            expected_price: c.price,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "注文に失敗しました");
+      showToast(`🎉 ご注文完了！注文番号：${data.order_code}`);
+      cart = [];
+      renderCart();
+      loadStorefront();
+    } catch (e) {
+      showToast(e.message, true);
+      loadStorefront();
+    }
+  }
+
+  function openCallWithSelectedVeg() {
+    const v = storeData.vegetables.find((item) => item.id === selectedVegId);
+    if (v) {
+      document.getElementById("caller-topic").value = `${v.name}（¥${v.price}）について`;
+      document.getElementById("caller-name").focus();
+      showToast(`「${v.name}」の通話相談メモを入力しました。お名前を入れて発信してください。`);
+    }
+  }
+
+  async function requestFarmerCall() {
+    const caller_name = document.getElementById("caller-name").value.trim();
+    const vegetable_topic = document.getElementById("caller-topic").value.trim();
+    if (!caller_name) {
+      showToast("通話するお名前を入力してください。", true);
+      return;
+    }
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+      const res = await fetch("/api/calls/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ caller_name, vegetable_topic }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "通話発信に失敗しました");
+      document.getElementById("active-call-panel").classList.remove("hidden");
+      showToast("📞 農家に通話リクエストを送信しました！");
+    } catch (e) {
+      showToast(e.message || "マイク許可または通話発信に失敗しました。", true);
+    }
+  }
+
+  function endFarmerCall() {
+    if (localStream) {
+      localStream.getTracks().forEach((t) => t.stop());
+      localStream = null;
+    }
+    document.getElementById("active-call-panel").classList.add("hidden");
+    showToast("通話を終了しました。");
+  }
+
+  // ==================== Admin Dashboard Logic ====================
+  async function loadAdminDashboard() {
+    try {
+      const res = await fetch("/api/admin/dashboard");
+      if (!res.ok) throw new Error("管理データの取得に失敗しました");
+      adminData = await res.json();
+      renderAdminDashboard();
+    } catch (e) {
+      showToast(e.message, true);
+    }
+  }
+
+  function renderAdminDashboard() {
+    const { active_scene, scenes, vegetables, price_history, orders, sales_summary, product_sales, farm_settings, call_logs } = adminData;
+
+    document.getElementById("kpi-sales").textContent = `${sales_summary.total_sales.toLocaleString()}円`;
+    document.getElementById("kpi-orders").textContent = `${sales_summary.order_count}件`;
+    document.getElementById("kpi-vegs").textContent = `${vegetables.filter((v) => v.is_published).length}品`;
+
+    const sceneSel = document.getElementById("scene-selector");
+    sceneSel.innerHTML = scenes.map((s) =>
+      `<option value="${s.id}" ${active_scene && s.id === active_scene.id ? "selected" : ""}>
+        ${s.title} ${s.is_active ? "（現在表示中）" : ""}
+      </option>`
+    ).join("");
+
+    if (active_scene) {
+      document.getElementById("admin-scene-img").src = active_scene.image_url;
+      const hsWrap = document.getElementById("admin-hotspots");
+      hsWrap.innerHTML = "";
+      vegetables.forEach((v) => {
+        const div = document.createElement("div");
+        div.className = "hotspot";
+        div.style.left = `${v.hotspot_x}%`;
+        div.style.top = `${v.hotspot_y}%`;
+        div.style.width = `${v.hotspot_w}%`;
+        div.style.height = `${v.hotspot_h}%`;
+        div.innerHTML = `<div class="hotspot-tag">${v.name} ¥${v.price}</div>`;
+        hsWrap.appendChild(div);
+      });
+    }
+
+    // 野菜・価格差し替えテーブル
+    const tbody = document.getElementById("admin-veg-tbody");
+    tbody.innerHTML = vegetables.map((v) => `
+      <tr>
+        <td>
+          <strong>${v.name}</strong><br/>
+          <span style="font-size:0.78rem; color:var(--muted);">${v.unit}</span>
+        </td>
+        <td>
+          <strong style="color:var(--accent); font-size:1.05rem;">¥${v.price.toLocaleString()}</strong>
+          ${v.previous_price ? `<br/><span style="font-size:0.75rem; color:var(--muted);">旧: ¥${v.previous_price.toLocaleString()}</span>` : ""}
+        </td>
+        <td>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <input type="number" id="new-price-${v.id}" placeholder="新価格(円)" style="width:105px; margin:0;" />
+            <input type="text" id="price-reason-${v.id}" placeholder="理由(例:朝採れ特価)" style="width:130px; margin:0;" />
+            <button class="btn btn-accent btn-sm" onclick="replacePrice(${v.id})">価格差し替え</button>
+          </div>
+        </td>
+        <td>
+          <div style="display:flex; gap:4px; align-items:center;">
+            <input type="number" id="stock-${v.id}" value="${v.stock}" style="width:70px; margin:0;" />
+            <button class="btn btn-outline btn-sm" onclick="updateStock(${v.id})">更新</button>
+          </div>
+        </td>
+        <td>
+          <button class="btn btn-outline btn-sm" onclick="togglePublish(${v.id}, ${v.is_published ? 0 : 1})">
+            ${v.is_published ? "✅ 公開中" : "⏸ 非公開"}
+          </button>
+        </td>
+        <td>
+          <button class="btn btn-danger btn-sm" onclick="deleteVeg(${v.id})">削除</button>
+        </td>
+      </tr>
+    `).join("");
+
+    // 価格履歴テーブル
+    document.getElementById("admin-price-history-tbody").innerHTML = price_history.map((h) => `
+      <tr>
+        <td>${h.changed_at.replace("T", " ").slice(0, 16)}</td>
+        <td>${h.vegetable_name}</td>
+        <td>¥${h.old_price.toLocaleString()}</td>
+        <td><strong>¥${h.new_price.toLocaleString()}</strong></td>
+        <td>${h.reason || "-"}</td>
+      </tr>
+    `).join("") || `<tr><td colspan="5">まだ価格差し替え履歴はありません。</td></tr>`;
+
+    // 注文テーブル
+    document.getElementById("admin-orders-tbody").innerHTML = orders.map((o) => `
+      <tr>
+        <td><strong>${o.order_code}</strong><br/><span style="font-size:0.75rem;">${o.created_at.slice(0, 10)}</span></td>
+        <td>${o.customer_name}<br/><span style="font-size:0.75rem;">${o.customer_phone}</span></td>
+        <td>${o.items.map((i) => `${i.vegetable_name}×${i.quantity}`).join("<br/>")}</td>
+        <td><strong>¥${o.total_price.toLocaleString()}</strong></td>
+        <td>
+          <select onchange="changeOrderStatus(${o.id}, this.value)" style="margin:0;">
+            ${["未対応", "収穫・梱包中", "発送完了", "キャンセル"].map((st) =>
+              `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`
+            ).join("")}
+          </select>
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="5">まだ注文はありません。</td></tr>`;
+
+    // 商品別売上
+    document.getElementById("admin-product-sales-tbody").innerHTML = product_sales.map((p) => `
+      <tr>
+        <td>${p.vegetable_name}</td>
+        <td>${p.total_qty}点</td>
+        <td><strong>¥${p.total_amount.toLocaleString()}</strong></td>
+      </tr>
+    `).join("") || `<tr><td colspan="3">データなし</td></tr>`;
+
+    // 通話設定
+    document.getElementById("admin-call-status").value = farm_settings.call_status;
+    document.getElementById("admin-farmer-msg").value = farm_settings.farmer_message;
+    document.getElementById("admin-call-logs").innerHTML = call_logs.map((c) =>
+      `<li>${c.created_at.slice(11, 16)} - <strong>${c.caller_name}</strong>（${c.vegetable_topic || "相談"}）</li>`
+    ).join("") || "<li>通話履歴なし</li>";
+  }
+
+  // マウスドラッグでホットスポット座標を取得
+  (function setupDragHotspot() {
+    const box = document.getElementById("admin-scene-box");
+    const preview = document.getElementById("drag-preview");
+    let startX = 0, startY = 0, dragging = false;
+
+    box.addEventListener("mousedown", (e) => {
+      const rect = box.getBoundingClientRect();
+      startX = ((e.clientX - rect.left) / rect.width) * 100;
+      startY = ((e.clientY - rect.top) / rect.height) * 100;
+      dragging = true;
+      preview.style.left = `${startX}%`;
+      preview.style.top = `${startY}%`;
+      preview.style.width = "0%";
+      preview.style.height = "0%";
+      preview.classList.remove("hidden");
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      const rect = box.getBoundingClientRect();
+      const curX = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+      const curY = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+      const x = Math.min(startX, curX);
+      const y = Math.min(startY, curY);
+      const w = Math.abs(curX - startX);
+      const h = Math.abs(curY - startY);
+
+      preview.style.left = `${x}%`;
+      preview.style.top = `${y}%`;
+      preview.style.width = `${w}%`;
+      preview.style.height = `${h}%`;
+
+      document.getElementById("hs-x").value = x.toFixed(1);
+      document.getElementById("hs-y").value = y.toFixed(1);
+      document.getElementById("hs-w").value = Math.max(3, w).toFixed(1);
+      document.getElementById("hs-h").value = Math.max(3, h).toFixed(1);
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (dragging) {
+        dragging = false;
+        showToast("📍 写真の座標をセットしました！野菜名とお値段を入力して登録してください。");
+      }
+    });
+  })();
+
+  async function uploadScenePhoto() {
+    const fileInput = document.getElementById("upload-scene-file");
+    const title = document.getElementById("upload-scene-title").value.trim() || "朝採れ直売写真";
+    if (!fileInput.files || fileInput.files.length === 0) {
+      showToast("アップロードする画像ファイルを選択してください。", true);
+      return;
+    }
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+    try {
+      const res = await fetch(`/api/admin/scenes/upload?title=${encodeURIComponent(title)}`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "アップロードに失敗しました");
+      showToast(data.message);
+      fileInput.value = "";
+      loadAdminDashboard();
+    } catch (e) {
+      showToast(e.message, true);
+    }
+  }
+
+  async function activateSelectedScene() {
+    const sceneId = document.getElementById("scene-selector").value;
+    const res = await fetch(`/api/admin/scenes/${sceneId}/activate`, { method: "POST" });
+    const data = await res.json();
+    showToast(data.message);
+    loadAdminDashboard();
+  }
+
+  async function createVegetable() {
+    if (!adminData?.active_scene) return;
+    const payload = {
+      scene_id: adminData.active_scene.id,
+      name: document.getElementById("new-veg-name").value.trim(),
+      price: parseInt(document.getElementById("new-veg-price").value, 10),
+      unit: document.getElementById("new-veg-unit").value.trim() || "1袋",
+      stock: parseInt(document.getElementById("new-veg-stock").value, 10) || 0,
+      is_seasonal: document.getElementById("new-veg-season").value === "true",
+      is_published: true,
+      hotspot_x: parseFloat(document.getElementById("hs-x").value),
+      hotspot_y: parseFloat(document.getElementById("hs-y").value),
+      hotspot_w: parseFloat(document.getElementById("hs-w").value),
+      hotspot_h: parseFloat(document.getElementById("hs-h").value),
+      comment: document.getElementById("new-veg-comment").value.trim(),
+    };
+    if (!payload.name || !payload.price || payload.price <= 0) {
+      showToast("野菜名と1円以上の販売価格を入力してください。", true);
+      return;
+    }
+    try {
+      const res = await fetch("/api/admin/vegetables", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "登録エラー");
+      showToast(data.message);
+      document.getElementById("new-veg-name").value = "";
+      document.getElementById("new-veg-price").value = "";
+      document.getElementById("drag-preview").classList.add("hidden");
+      loadAdminDashboard();
+    } catch (e) {
+      showToast(e.message, true);
+    }
+  }
+
+  async function replacePrice(vegId) {
+    const newPrice = parseInt(document.getElementById(`new-price-${vegId}`).value, 10);
+    const reason = document.getElementById(`price-reason-${vegId}`).value.trim() || "価格差し替え";
+    if (!newPrice || newPrice <= 0) {
+      showToast("1円以上の正しい新価格を入力してください。", true);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/admin/vegetables/${vegId}/price`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ new_price: newPrice, reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "価格差し替え失敗");
+      showToast(data.message);
+      loadAdminDashboard();
+    } catch (e) {
+      showToast(e.message, true);
+    }
+  }
+
+  async function updateStock(vegId) {
+    const stock = parseInt(document.getElementById(`stock-${vegId}`).value, 10);
+    const res = await fetch(`/api/admin/vegetables/${vegId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ stock }),
+    });
+    const data = await res.json();
+    showToast(data.message);
+    loadAdminDashboard();
+  }
+
+  async function togglePublish(vegId, nextVal) {
+    const res = await fetch(`/api/admin/vegetables/${vegId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_published: Boolean(nextVal) }),
+    });
+    const data = await res.json();
+    showToast(data.message);
+    loadAdminDashboard();
+  }
+
+  async function deleteVeg(vegId) {
+    if (!confirm("この野菜ホットスポットを削除しますか？")) return;
+    const res = await fetch(`/api/admin/vegetables/${vegId}`, { method: "DELETE" });
+    const data = await res.json();
+    showToast(data.message);
+    loadAdminDashboard();
+  }
+
+  async function changeOrderStatus(orderId, status) {
+    const res = await fetch(`/api/admin/orders/${orderId}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    const data = await res.json();
+    showToast(data.message);
+    loadAdminDashboard();
+  }
+
+  async function saveCallSettings() {
+    const call_status = document.getElementById("admin-call-status").value;
+    const farmer_message = document.getElementById("admin-farmer-msg").value.trim();
+    const res = await fetch("/api/admin/call-settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ call_status, farmer_message }),
+    });
+    const data = await res.json();
+    showToast(data.message);
+    loadAdminDashboard();
+  }
+
+  async function addStream() {
+    const payload = {
+      title: document.getElementById("new-stream-title").value.trim(),
+      stream_type: document.getElementById("new-stream-type").value,
+      video_url: document.getElementById("new-stream-url").value.trim(),
+      description: document.getElementById("new-stream-desc").value.trim(),
+    };
+    if (!payload.title || !payload.video_url) {
+      showToast("タイトルと動画URLを入力してください。", true);
+      return;
+    }
+    const res = await fetch("/api/admin/streams", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    showToast(data.message);
+    document.getElementById("new-stream-title").value = "";
+    loadAdminDashboard();
+  }
+
+  // 初期起動
+  loadStorefront();
+  connectWebSocket();
+</script>
+</body>
+</html>
